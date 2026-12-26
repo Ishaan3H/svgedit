@@ -63,3 +63,26 @@ test('undo moving an ellipse with one radius', async ({ page }) => {
   await page.evaluate(() => window.svgEditor.svgCanvas.undoMgr.redo())
   expect(await read(page)).toEqual(ellipse('230', '170', '60', '60'))
 })
+
+for (const [radius, expected] of [['rx', 20], ['ry', 15]]) {
+  test(`a percentage ${radius} uses the nested viewport for both radii`, async ({ page }) => {
+    await visitAndApproveStorage(page)
+    await setSvgSource(page, `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300">
+      <g class="layer"><title>Art</title>
+        <svg width="100" height="75" viewBox="0 0 200 150">
+          <ellipse cx="70" cy="60" ${radius}="10%"/>
+        </svg>
+      </g>
+    </svg>`)
+    const result = await page.evaluate(() => {
+      const canvas = window.svgEditor.svgCanvas
+      const shape = canvas.getSvgContent().querySelector('ellipse')
+      const before = shape.getBBox().width
+      canvas.selectOnly([shape], true)
+      canvas.moveSelectedElements(10 * canvas.getZoom(), 0, true)
+      const saved = new DOMParser().parseFromString(canvas.getSvgString(), 'image/svg+xml').querySelector('ellipse')
+      return [before, shape.getBBox().width, Number(saved.getAttribute('rx')), Number(saved.getAttribute('ry'))]
+    })
+    expect(result).toEqual([expected * 2, expected * 2, expected, expected])
+  })
+}

@@ -579,7 +579,12 @@ export const recalculateDimensions = (selected, svgCanvas = defaultCanvas) => {
       // An ellipse takes a missing radius from the other one
       const otherRadius = { rx: 'ry', ry: 'rx' }[attr]
       const source = otherRadius && !selected.hasAttribute(attr) ? otherRadius : attr
-      changes[attr] = convertToNum(source, selected.getAttribute(source))
+      const value = selected.getAttribute(source)
+      // SVGLength resolves percentages in the nearest viewport, including its
+      // viewBox. Read the supplied radius on its own axis before copying it.
+      changes[attr] = selected.localName === 'ellipse' && value?.endsWith('%')
+        ? selected[source].baseVal.value
+        : convertToNum(source, value)
     })
   } else if (gsvg) {
     // Special case for GSVG elements
